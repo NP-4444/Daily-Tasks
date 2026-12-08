@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
   createUserWithEmailAndPassword,
+  browserLocalPersistence,
   getAuth,
-  inMemoryPersistence,
   onAuthStateChanged,
   sendPasswordResetEmail,
   setPersistence,
@@ -437,7 +437,7 @@ function startFirebaseAuth() {
   try {
     authSubmit.disabled = true;
     auth = getAuth(initializeApp(firebaseConfig));
-    setPersistence(auth, inMemoryPersistence)
+    setPersistence(auth, browserLocalPersistence)
       .then(() => {
         authSubmit.disabled = false;
         onAuthStateChanged(auth, showSignedInPlanner, (error) => {
