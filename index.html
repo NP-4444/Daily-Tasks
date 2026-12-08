@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f2f8f3">
+    <title>Daylight — your personal planner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Daylight home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="8" stroke="#83b493" stroke-width="5"/>
+              <circle cx="16" cy="16" r="10.5" stroke="white" stroke-width=".7"/>
+              <circle cx="16" cy="16" r="3.3" fill="white"/>
+              <g stroke="white" stroke-width=".7">
+                <path d="M16 5.5v5" />
+                <path d="M16 5.5v5" transform="rotate(72 16 16)" />
+                <path d="M16 5.5v5" transform="rotate(144 16 16)" />
+                <path d="M16 5.5v5" transform="rotate(216 16 16)" />
+                <path d="M16 5.5v5" transform="rotate(288 16 16)" />
+              </g>
+            </svg>
+          </span>
+          <span>Daylight<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-note">
+          <span class="status-dot"></span>
+          <span id="account-label"></span>
+          <button id="sign-out-button" class="text-button" type="button" hidden>Sign out</button>
+        </div>
+      </header>
+
+      <main>
+        <section id="auth-screen" class="auth-screen" aria-labelledby="auth-heading">
+          <div class="auth-card">
+            <span class="auth-mark" aria-hidden="true">✳</span>
+            <h1 id="auth-heading">A little space for your day</h1>
+            <p class="auth-description">Sign in to keep your planner yours.</p>
+            <form id="auth-form" class="auth-form">
+              <label id="email-field" class="auth-field" for="email-input">
+                <span>Email</span>
+                <input id="email-input" name="email" type="email" autocomplete="email" placeholder="you@example.com">
+              </label>
+              <label class="auth-field" for="password-input">
+                <span>Password</span>
+                <input id="password-input" name="password" type="password" autocomplete="current-password" minlength="6" required>
+              </label>
+              <button id="auth-submit" class="auth-submit" type="submit" disabled>Create account</button>
+            </form>
+            <button id="email-mode-button" class="text-button auth-link" type="button"></button>
+            <button id="password-reset-button" class="text-button auth-link" type="button" hidden>Forgot password?</button>
+            <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <h1 id="planner-heading" class="sr-only" hidden>Your planner</h1>
+
+        <section id="planner-content" class="planner-grid" aria-label="Your planner" hidden>
+          <article class="panel task-panel">
+            <div class="panel-heading">
+              <div>
+                <div class="heading-title"><span class="heading-dot green-dot"></span><h2>Tasks</h2></div>
+                <p class="panel-description">The next thing, and then the next.</p>
+              </div>
+              <span class="panel-count" id="task-panel-count">00</span>
+            </div>
+
+            <form id="task-form" class="entry-form">
+              <label class="sr-only" for="task-input">What do you need to do?</label>
+              <input id="task-input" name="task" type="text" maxlength="180" placeholder="What do you need to do?" autocomplete="off" required>
+              <div class="entry-controls">
+                <label class="priority-control" for="priority-select">
+                  <span class="priority-sparkle" aria-hidden="true">✳</span>
+                  <span>Priority</span>
+                  <select id="priority-select" aria-label="Task priority"></select>
+                  <svg class="select-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </label>
+                <button class="add-button green-button" type="submit"><span aria-hidden="true">+</span> Add task</button>
+              </div>
+            </form>
+
+            <div class="list-heading"><span>YOUR PRIORITIES</span><span id="task-list-caption">Start wherever you are</span></div>
+            <ol id="task-list" class="task-list" aria-live="polite"></ol>
+            <div id="task-empty" class="empty-state">
+              <span class="empty-icon" aria-hidden="true">✳</span>
+              <p>Nothing on your list yet.</p><span>Add a task and make it your first priority.</span>
+            </div>
+          </article>
+
+          <article class="panel date-panel">
+            <div class="panel-heading">
+              <div>
+                <div class="heading-title"><span class="heading-dot blue-dot"></span><h2>Dates to remember</h2></div>
+                <p class="panel-description">A heads-up for the days ahead.</p>
+              </div>
+              <span class="panel-count blue-count" id="date-panel-count">00</span>
+            </div>
+
+            <form id="date-form" class="date-form">
+              <label class="sr-only" for="date-task-input">What is happening?</label>
+              <input id="date-task-input" name="task" type="text" maxlength="180" placeholder="What is happening?" autocomplete="off" required>
+              <div class="date-entry-bottom">
+                <label class="date-input-wrap" for="date-input">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3.25" y="4.25" width="13.5" height="12.5" rx="1.8" stroke="currentColor" stroke-width="1.4"/><path d="M6.5 2.75v3m7-3v3m-10.25 3h13.5m-10.5 3.5h2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                  <input id="date-input" name="date" type="date" required>
+                </label>
+                <button class="add-button blue-button" type="submit"><span aria-hidden="true">+</span> Add date</button>
+              </div>
+            </form>
+
+            <div class="list-heading"><span>UP NEXT</span><span id="date-list-caption">In date order</span></div>
+            <ol id="date-list" class="date-list" aria-live="polite"></ol>
+            <div id="date-empty" class="empty-state">
+              <span class="empty-icon date-empty-icon" aria-hidden="true">⌁</span>
+              <p>No dates on the horizon.</p><span>Add a date to keep it on your radar.</span>
+            </div>
+          </article>
+        </section>
+      </main>
+
+      <footer id="planner-footer" class="footer" hidden><span>Made for your days, one thing at a time.</span><span class="footer-leaf" aria-hidden="true">✿</span></footer>
+    </div>
+    <script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyAkw0glQ0bOf4jdTdYa-pghvCWkiTKOX-k",
+    authDomain: "to-do-e4d01.firebaseapp.com",
+    projectId: "to-do-e4d01",
+    storageBucket: "to-do-e4d01.firebasestorage.app",
+    messagingSenderId: "591902990970",
+    appId: "1:591902990970:web:28eae56321c6a807bed1c3",
+    measurementId: "G-29731EM9H7"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+</script>
+  </body>
+</html>
