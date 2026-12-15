@@ -13,6 +13,7 @@ import { firebaseConfig } from "./firebase-config.js";
 
 const STORAGE_KEY = "daylight-planner-v1";
 const EMAIL_KEY = "daylight-planner-email";
+const PRIORITY_COLOR_COUNT = 6;
 
 const authScreen = document.querySelector("#auth-screen");
 const authForm = document.querySelector("#auth-form");
@@ -26,8 +27,8 @@ const authMessage = document.querySelector("#auth-message");
 const plannerContent = document.querySelector("#planner-content");
 const plannerHeading = document.querySelector("#planner-heading");
 const plannerFooter = document.querySelector("#planner-footer");
-const accountLabel = document.querySelector("#account-label");
 const signOutButton = document.querySelector("#sign-out-button");
+const themeToggle = document.querySelector("#theme-toggle");
 const taskForm = document.querySelector("#task-form");
 const taskInput = document.querySelector("#task-input");
 const prioritySelect = document.querySelector("#priority-select");
@@ -38,6 +39,8 @@ const dateTaskInput = document.querySelector("#date-task-input");
 const dateInput = document.querySelector("#date-input");
 const dateList = document.querySelector("#date-list");
 const dateEmpty = document.querySelector("#date-empty");
+const connectionStatusDot = document.querySelector("#connection-status-dot");
+const topbarClock = document.querySelector("#topbar-clock");
 
 let planner = { tasks: [], dates: [] };
 let plannerStorageKey = "";
@@ -45,6 +48,7 @@ let rememberedEmail = "";
 let isSignUp = !rememberedEmail;
 let emailVisible = !rememberedEmail;
 let auth = null;
+let currentUserId = "";
 
 try {
   rememberedEmail = localStorage.getItem(EMAIL_KEY) || "";
@@ -52,6 +56,43 @@ try {
   emailVisible = !rememberedEmail;
 } catch {
   showAuthMessage("This browser can't remember your email. You may need to enter it again next time.", true);
+}
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+  themeToggle.innerHTML = isDark
+    ? '<span aria-hidden="true">☀</span>'
+    : '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.4 15.2A8.6 8.6 0 0 1 8.8 3.6 8.7 8.7 0 1 0 20.4 15.2Z"/></svg>';
+  themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+  document.querySelector('meta[name="theme-color"]').content = isDark ? "#18231f" : "#f2f8f3";
+}
+
+function updateClock() {
+  const now = new Date();
+  topbarClock.textContent = new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }).format(now);
+  topbarClock.dateTime = now.toISOString();
+}
+
+function updateConnectionStatus() {
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const effectiveType = connection?.effectiveType;
+  const downlink = connection?.downlink;
+  const saveData = connection?.saveData;
+
+  let quality = "good";
+  if (saveData || effectiveType === "slow-2g" || effectiveType === "2g" || downlink < 1) {
+    quality = "poor";
+  } else if (effectiveType === "3g" || downlink < 5) {
+    quality = "average";
+  }
+
+  connectionStatusDot.classList.remove("is-good", "is-average", "is-poor");
+  connectionStatusDot.classList.add(`is-${quality}`);
 }
 
 function updateAuthForm() {
@@ -97,16 +138,28 @@ function loadPlanner() {
     const storedPlanner = localStorage.getItem(plannerStorageKey);
     if (storedPlanner !== null) return parsePlanner(storedPlanner);
 
-    const legacyPlanner = localStorage.getItem(STORAGE_KEY);
-    if (legacyPlanner === null) return { tasks: [], dates: [] };
-    const migratedPlanner = parsePlanner(legacyPlanner);
-    localStorage.setItem(plannerStorageKey, JSON.stringify(migratedPlanner));
-    localStorage.removeItem(STORAGE_KEY);
-    return migratedPlanner;
+    const recoverableSnapshots = [
+      localStorage.getItem(STORAGE_KEY),
+      ...Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+        .filter((key) => key?.startsWith(`${STORAGE_KEY}:`))
+        .map((key) => localStorage.getItem(key)),
+    ].filter((snapshot) => snapshot !== null);
+
+    if (recoverableSnapshots.length === 0) return { tasks: [], dates: [] };
+
+    const recoveredPlanner = recoverableSnapshots
+      .map(parsePlanner)
+      .sort((a, b) => itemCount(b) - itemCount(a))[0];
+    localStorage.setItem(plannerStorageKey, JSON.stringify(recoveredPlanner));
+    return recoveredPlanner;
   } catch {
     showStorageNotice("Your browser couldn't load or move saved planner data. Check your storage settings.");
     return { tasks: [], dates: [] };
   }
+}
+
+function itemCount(plannerData) {
+  return plannerData.tasks.length + plannerData.dates.length;
 }
 
 function parsePlanner(serializedPlanner) {
@@ -150,6 +203,26 @@ function showStorageNotice(message = "Your browser couldn't save this change. Ch
   }
 }
 
+function launchConfetti() {
+  const colors = ["#83b493", "#79b7d1", "#e7a25b", "#d96f68", "#b89bd3"];
+  const pieces = Array.from({ length: 72 }, (_, index) => {
+    const fromLeft = index % 2 === 0;
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.setProperty("--x", `${(fromLeft ? 1 : -1) * (140 + Math.random() * 420)}px`);
+    piece.style.setProperty("--y", `${-80 - Math.random() * 160}px`);
+    piece.style.setProperty("--rotation", `${Math.random() * 720 - 360}deg`);
+    piece.style.setProperty("--delay", `${Math.random() * 180}ms`);
+    piece.style.background = colors[index % colors.length];
+    piece.style.left = fromLeft ? "-12px" : "calc(100vw - 2px)";
+    piece.style.top = `${20 + Math.random() * (window.innerHeight * 0.65)}px`;
+    document.body.append(piece);
+    piece.addEventListener("animationend", () => piece.remove(), { once: true });
+    return piece;
+  });
+  requestAnimationFrame(() => pieces.forEach((piece) => piece.classList.add("is-falling")));
+}
+
 function render() {
   renderTasks();
   renderDates();
@@ -164,18 +237,19 @@ function renderTasks() {
     item.className = "task-item";
 
     const badge = document.createElement("span");
-    badge.className = "priority-badge";
+    badge.className = `priority-badge priority-color-${(task.priority - 1) % PRIORITY_COLOR_COUNT}`;
     badge.textContent = `P${task.priority}`;
 
     const name = document.createElement("span");
     name.className = "task-name";
     name.textContent = task.text;
 
-    item.append(badge, name, createDeleteButton("Remove task", () => {
+    item.append(badge, name, createDeleteButton("Remove task", (event) => {
       planner.tasks = planner.tasks.filter((entry) => entry.id !== task.id);
       planner.tasks.forEach((entry, index) => { entry.priority = index + 1; });
       savePlanner();
       render();
+      launchConfetti();
     }));
     taskList.append(item);
   }
@@ -198,18 +272,20 @@ function renderTasks() {
 }
 
 function renderDates() {
-  planner.dates.sort((a, b) => {
-    const aIsPast = daysFromToday(a.date) < 0;
-    const bIsPast = daysFromToday(b.date) < 0;
-    if (aIsPast !== bIsPast) return aIsPast ? 1 : -1;
-    return parseDate(a.date) - parseDate(b.date);
-  });
+  const upcomingDates = planner.dates.filter((entry) => daysFromToday(entry.date) >= 0);
+  if (upcomingDates.length !== planner.dates.length) {
+    planner.dates = upcomingDates;
+    savePlanner();
+  }
+
+  planner.dates.sort((a, b) => parseDate(a.date) - parseDate(b.date));
   dateList.replaceChildren();
 
   for (const entry of planner.dates) {
     const item = document.createElement("li");
     const dayDifference = daysFromToday(entry.date);
-    item.className = `date-item${dayDifference < 0 ? " is-past" : ""}${dayDifference === 0 ? " is-today" : ""}`;
+    const color = entry.color === "green" ? "green" : "blue";
+    item.className = `date-item date-color-${color}${dayDifference === 0 ? " is-today" : ""}`;
 
     const date = parseDate(entry.date);
     const calendar = document.createElement("span");
@@ -272,8 +348,9 @@ function relativeDateLabel(dayDifference, date) {
   if (dayDifference === -1) return "Yesterday";
   if (dayDifference < -1) return `${Math.abs(dayDifference)} days ago`;
   if (dayDifference < 7) return `In ${dayDifference} days`;
+  const dateYear = new Date(date).getUTCFullYear();
   return new Intl.DateTimeFormat(undefined, {
-    weekday: "short", year: date.getUTCFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    weekday: "short", year: dateYear === new Date().getFullYear() ? undefined : "numeric",
     month: "short", day: "numeric", timeZone: "UTC",
   }).format(date);
 }
@@ -302,7 +379,12 @@ dateForm.addEventListener("submit", (event) => {
   const text = dateTaskInput.value.trim();
   if (!text || !dateInput.value) return;
 
-  planner.dates.push({ id: crypto.randomUUID(), text, date: dateInput.value });
+  planner.dates.push({
+    id: crypto.randomUUID(),
+    text,
+    date: dateInput.value,
+    color: document.querySelector("input[name='color']:checked").value,
+  });
   savePlanner();
   dateForm.reset();
   render();
@@ -389,14 +471,15 @@ signOutButton.addEventListener("click", async () => {
   try {
     await signOut(auth);
   } catch (error) {
-    accountLabel.textContent = `Sign out failed: ${error.message}`;
+    showAuthMessage(`Sign out failed: ${error.message}`, true);
   } finally {
     signOutButton.disabled = false;
   }
 });
 
-function showSignedInPlanner(user) {
+async function showSignedInPlanner(user) {
   if (!user) {
+    currentUserId = "";
     plannerStorageKey = "";
     planner = { tasks: [], dates: [] };
     plannerContent.hidden = true;
@@ -404,13 +487,13 @@ function showSignedInPlanner(user) {
     plannerFooter.hidden = true;
     authScreen.hidden = false;
     signOutButton.hidden = true;
-    accountLabel.textContent = "";
     passwordInput.value = "";
     updateAuthForm();
     return;
   }
 
   rememberedEmail = user.email || rememberedEmail;
+  currentUserId = user.uid;
   plannerStorageKey = `${STORAGE_KEY}:${user.uid}`;
   planner = loadPlanner();
   render();
@@ -418,11 +501,10 @@ function showSignedInPlanner(user) {
   plannerContent.hidden = false;
   plannerHeading.hidden = false;
   plannerFooter.hidden = false;
-  accountLabel.textContent = rememberedEmail;
   signOutButton.hidden = false;
 }
 
-function startFirebaseAuth() {
+async function startFirebaseAuth() {
   const requiredConfig = ["apiKey", "authDomain", "projectId", "appId"];
   const hasConfig = requiredConfig.every((key) => {
     const value = firebaseConfig[key];
@@ -437,23 +519,29 @@ function startFirebaseAuth() {
   try {
     authSubmit.disabled = true;
     auth = getAuth(initializeApp(firebaseConfig));
-    setPersistence(auth, browserLocalPersistence)
-      .then(() => {
-        authSubmit.disabled = false;
-        onAuthStateChanged(auth, showSignedInPlanner, (error) => {
-          showAuthMessage(`Couldn't check your sign-in: ${error.message}`, true);
-        });
-      })
-      .catch((error) => {
-        auth = null;
-        authSubmit.disabled = true;
-        showAuthMessage(`Couldn't initialize Firebase Authentication: ${error.message}`, true);
-      });
+    await setPersistence(auth, browserLocalPersistence);
+    onAuthStateChanged(auth, showSignedInPlanner, (error) => {
+      showAuthMessage(`Couldn't check your sign-in: ${error.message}`, true);
+    });
+    authSubmit.disabled = false;
   } catch (error) {
     authSubmit.disabled = true;
-    showAuthMessage(`Couldn't initialize Firebase: ${error.message}`, true);
+    showAuthMessage(`Couldn't initialize persistent sign-in: ${error.message}`, true);
   }
 }
 
+themeToggle.addEventListener("click", () => {
+  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(nextTheme);
+});
+
+applyTheme("dark");
+updateClock();
+setInterval(updateClock, 30_000);
 updateAuthForm();
+updateConnectionStatus();
+const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+connection?.addEventListener("change", updateConnectionStatus);
+window.addEventListener("online", updateConnectionStatus);
+window.addEventListener("offline", updateConnectionStatus);
 startFirebaseAuth();
